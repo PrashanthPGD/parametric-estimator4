@@ -1,0 +1,52 @@
+# =====================================================================
+# Builds the Windows installer in the cloud on GitHub's Windows runners.
+# You download the finished .exe from the web — no local toolchain needed.
+#
+# Triggers:
+#   - "Run workflow" button in the Actions tab (manual)
+#   - every push to main
+#   - pushing a tag like v0.1.0 also publishes a Release with the .exe
+# =====================================================================
+name: Build Windows Installer
+
+on:
+  workflow_dispatch:        # manual "Run workflow" button on the web
+  push:
+    branches: [main]
+    tags: ['v*']
+
+permissions:
+  contents: write           # needed to publish a Release on tags
+
+jobs:
+  build:
+    runs-on: windows-latest # Microsoft-hosted Windows + C++ build tools preinstalled
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Build the installer
+        run: npm run package:win
+
+      # Always: make the .exe downloadable from the Actions run page
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ParametricEstimator-Windows-Installer
+          path: release/*.exe
+          if-no-files-found: error
+
+      # Only on tags (v0.1.0, ...): publish a Release with a direct .exe link
+      - name: Publish Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release/*.exe
